@@ -41,7 +41,9 @@
   }
 
   function errorReason(stage, message) {
-    const text = `${stage || ""} ${message || ""}`.toLowerCase();
+    // Use the detailed message first. The generic stage ("chapter", "part")
+    // must not shadow download/subtitle/boundary reasons.
+    const text = String(message || stage || "").toLowerCase();
     if (/youtube chapter|derive part boundar|could not find a youtube chapter|no youtube chapters|章节标记|没有.*章节/.test(text)) {
       return "录像缺少该 Part 的章节标记";
     }
@@ -569,6 +571,74 @@
     return String(path).split("/").map((part) => encodeURIComponent(part)).join("/");
   }
 
+  function startPolling(jobId) {
+    clearInterval(state.pollTimer);
+    state.pollTimer = setInterval(() => pollJob(jobId), 1000);
+    pollJob(jobId);
+  }
+
+  async function resumeJob() {
+    let jobId = null;
+    try { jobId = sessionStorage.getItem("uttu.job"); } catch (_) { /* storage disabled */ }
+    if (!jobId) {
+      try {
+        const listing = await api("/api/jobs");
+        const active = (listing.jobs || []).find((item) => ["queued", "running"].includes(item.status));
+        if (active) jobId = active.id;
+      } catch (_) { /* no previous job */ }
+    }
+    if (!jobId) return;
+
+    let snapshot;
+    try {
+      snapshot = await api(`/api/jobs/${encodeURIComponent(jobId)}`);
+    } catch (_) {
+      try { sessionStorage.removeItem("uttu.job"); } catch (_) { /* ignore */ }
+      return;
+    }
+    try { sessionStorage.setItem("uttu.job", jobId); } catch (_) { /* ignore */ }
+
+    state.job = snapshot;
+    state.lastSnapshot = snapshot;
+    state.jobLogSeq = -1;
+    const active = ["queued", "running"].includes(snapshot.status);
+
+    if (active) {
+      state.selected.clear();
+      const paths = new Set();
+      for (const item of snapshot.selection || []) {
+        const path = String(item.path || "");
+        const number = Number(item.number);
+        if (!path || !Number.isInteger(number)) continue;
+        state.selected.set(keyOf(path, number), {
+          path, number, title_en: "", title_zh: "",
+        });
+        paths.add(path);
+      }
+      await Promise.all([...paths].map((path) => loadChapter(path).catch(() => null)));
+      for (const item of state.selected.values()) {
+        const part = allParts(item.path).find((candidate) => candidate.number === item.number);
+        if (part) {
+          item.title_en = part.title_en;
+          item.title_zh = part.title_zh;
+        }
+      }
+      for (const category of state.tree?.categories || []) {
+        if ((category.chapters || []).some((chapter) => paths.has(chapter.path))) {
+          state.expandedCats.add(category.slug);
+        }
+      }
+      for (const path of paths) state.expandedChapters.add(path);
+      renderTree();
+      updateSelectionUI();
+    }
+
+    renderJob(snapshot);
+    $("jobPanel").classList.remove("hidden");
+    $("jobPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (active) startPolling(jobId);
+  }
+
   async function pollJob(jobId) {
     try {
       const snapshot = await api(`/api/jobs/${encodeURIComponent(jobId)}`);
@@ -608,12 +678,11 @@
       state.jobLogSeq = -1;
       $("jobLog").classList.remove("expanded");
       $("logToggle").textContent = "展开";
-      state.job = { id: created.id, status: "queued", progress: 0, stage: "queued", outputs: [], errors: [], logs: [] };
+      try { sessionStorage.setItem("uttu.job", created.id); } catch (_) { /* storage disabled */ }
+      state.job = { id: created.id, status: "queued", progress: 0, stage: "queued", outputs: [], errors: [], logs: [], selection: parts };
       renderJob(state.job);
       $("jobPanel").scrollIntoView({ behavior: "smooth", block: "start" });
-      clearInterval(state.pollTimer);
-      state.pollTimer = setInterval(() => pollJob(created.id), 1000);
-      pollJob(created.id);
+      startPolling(created.id);
     } catch (error) {
       $("extractBtn").disabled = false;
       toast(`创建任务失败：${error.message}`, true);
@@ -809,6 +878,7 @@
         state.expandedCats.add(state.tree.categories[0].slug);
       }
       renderTree();
+      await resumeJob();
     } catch (error) {
       treeEl.innerHTML = `<div class="leaf-error">无法读取站点目录：${esc(error.message)}</div>`;
       $("treeMeta").textContent = "读取失败";
