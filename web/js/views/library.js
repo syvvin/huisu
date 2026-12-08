@@ -1,7 +1,7 @@
 // Library: the only navigation surface. One list, one continue card.
 import { API } from '../api.js';
 import { S } from '../state.js';
-import { $, esc, fmtTime } from '../util.js';
+import { $, esc, fmtTime, toast, emit } from '../util.js';
 
 const LAST_KEY = 'vocab:lastPart';
 
@@ -22,6 +22,27 @@ export async function mountLibrary() {
   const focus = pickFocus(flat);
   if (focus && !S.ui.openChapters.size) S.ui.openChapters.add(focus.chapterKey);
   render(main, focus);
+}
+
+async function rescanLibrary(main, button) {
+  const label = button ? button.textContent : '刷新片库';
+  if (button) {
+    button.disabled = true;
+    button.textContent = '刷新中…';
+  }
+  try {
+    const res = await API.sync();
+    S.lib = res.library || await API.library();
+    emit('library-stale');
+    await mountLibrary();
+    toast(`片库已刷新：${res.sync?.parts ?? 0} 个 Part`);
+  } catch (err) {
+    if (button) {
+      button.disabled = false;
+      button.textContent = label;
+    }
+    toast(`刷新失败：${err.message}`, 'err');
+  }
 }
 
 function flatten() {
@@ -51,6 +72,7 @@ function render(main, focus) {
     <div class="page-head">
       <h1>片库</h1>
       <span class="page-sub"><b>${totals.parts || 0}</b> 个 Part · <b>${totals.words || 0}</b> 词条</span>
+      <button class="btn sm" id="lib-refresh" style="margin-left:auto" title="重新扫描片库目录">刷新片库</button>
     </div>
 
     ${due ? `<div class="due-line"><span class="dot"></span>今天有 <b style="color:var(--gold)">${due}</b> 个词待温习
@@ -80,6 +102,7 @@ function render(main, focus) {
   bindStoryNav(main);
   bindChapterToggles(main, focus);
   bindParts();
+  $('#lib-refresh')?.addEventListener('click', (event) => rescanLibrary(main, event.currentTarget));
 }
 
 function libraryStories(chapters) {
@@ -231,11 +254,12 @@ function renderEmpty(main) {
     <div class="page-head"><h1>片库</h1></div>
     <div class="lib-empty">
       还没有找到任何 Part。<br>
-      这个应用读取 uttu-extractor 已经提取好的视频与双语字幕。<br><br>
+      可以先去「资源」页提取视频，或检查片库目录。<br><br>
       当前片库目录：<br><span class="mono" style="color:var(--gold)">${esc(S.lib?.root || '')}</span><br><br>
       如果目录不同，在设置里修改后重新扫描。
-      <div style="margin-top:16px"><button class="btn" id="empty-settings">打开设置</button></div>
+      <div style="margin-top:16px"><button class="btn" id="empty-refresh">刷新片库</button> <button class="btn" id="empty-settings">打开设置</button></div>
     </div></div>`;
+  $('#empty-refresh')?.addEventListener('click', (event) => rescanLibrary(main, event.currentTarget));
   $('#empty-settings')?.addEventListener('click', async () => {
     const { openSettings } = await import('../settings.js');
     openSettings();
