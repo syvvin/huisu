@@ -503,6 +503,10 @@ input[type="checkbox"]:disabled { opacity: 0.4; cursor: default; }
 }
 .errors h3 { color: var(--danger); font-size: 11.5px; margin-bottom: 4px; }
 .errors ul { margin: 0; padding-left: 16px; font-size: 11.5px; color: #dfb5ae; }
+.errors li { margin: 5px 0; }
+.err-reason { color: var(--danger); font-weight: 600; }
+.err-meta { margin-left: 6px; color: var(--muted); font-family: var(--mono); font-size: 10.5px; }
+.err-detail { color: #c9948d; font-size: 10.5px; line-height: 1.5; margin-top: 2px; word-break: break-word; }
 
 .info-panel { padding: 20px 22px 22px; }
 .info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin-top: 14px; }
