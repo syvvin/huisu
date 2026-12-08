@@ -219,6 +219,8 @@ def info() -> dict[str, Any]:
             updated = None
     return {
         "path": str(target),
+        "data_dir": str(config.DATA_DIR),
+        "config_path": str(config.CONFIG_PATH),
         "exists": target.exists(),
         "size": target.stat().st_size if target.exists() else 0,
         "updated_at": updated,
