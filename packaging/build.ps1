@@ -6,7 +6,7 @@ $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $root
 
-$version = "0.0.1"
+$version = "0.0.2"
 Write-Host "回溯 $version build" -ForegroundColor Cyan
 Write-Host "root: $root"
 
