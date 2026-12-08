@@ -19,7 +19,7 @@
 
 ### Windows 安装包
 
-从 [Releases](https://github.com/syvvin/huisu/releases) 下载 `huisu-0.0.1-win64-setup.exe`。安装时可选择任意目录；安装包自带 Python、WebView2、ffmpeg、yt-dlp、ECDICT 和资源提取器。
+从 [Releases](https://github.com/syvvin/huisu/releases) 下载 `huisu-0.0.2-win64-setup.exe`。安装时可选择任意目录；安装包自带 Python、WebView2、ffmpeg、yt-dlp、ECDICT 和资源提取器。
 
 ### 源码运行
 
@@ -51,3 +51,6 @@ python -m pip install -r requirements.txt
 
 MIT License，见 [LICENSE](LICENSE)。游戏素材版权归原权利人所有，不包含在本许可证内。
 
+## 版本
+
+0.0.2
