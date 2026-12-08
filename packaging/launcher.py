@@ -4,6 +4,7 @@ from __future__ import annotations
 import ctypes
 import os
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -159,6 +160,51 @@ class WindowApi:
             return True
         except Exception:
             return False
+
+    def choose_directory(self, current: str = "") -> str:
+        """Native folder picker used by settings; returns "" on cancel."""
+        if not self._window:
+            return ""
+        try:
+            import webview
+            result = self._window.create_file_dialog(
+                webview.FileDialog.FOLDER,
+                directory=str(current or ""),
+                allow_multiple=False,
+            )
+        except Exception:
+            log("CHOOSE DIRECTORY ERROR\n" + traceback.format_exc())
+            return ""
+        if not result:
+            return ""
+        if isinstance(result, (list, tuple)):
+            return str(result[0]) if result else ""
+        return str(result)
+
+    def restart_app(self) -> bool:
+        """Restart the desktop app after a data-directory change."""
+        # Stop the old server first; otherwise the new instance sees port
+        # 8766 ready and focuses this window instead of opening a new one.
+        stop_server()
+        try:
+            if getattr(sys, "frozen", False):
+                args = [sys.executable]
+                cwd = Path(sys.executable).resolve().parent
+            else:
+                root = Path(__file__).resolve().parent.parent
+                args = [sys.executable, str(root / "packaging" / "launcher.py")]
+                cwd = root
+            subprocess.Popen(
+                args,
+                cwd=str(cwd),
+                close_fds=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except Exception:
+            log("RESTART ERROR\n" + traceback.format_exc())
+            return False
+        threading.Timer(0.6, lambda: os._exit(0)).start()
+        return True
 
     def set_fullscreen(self, flag: bool) -> bool:
         want = bool(flag)
