@@ -110,6 +110,19 @@ export async function openSettings() {
       </div>
 
       <div class="field">
+        <label>片库目录</label>
+        <div class="desc">uttu-extractor 的 output 目录。修改后会重新扫描 <span class="mono">part.json</span>。</div>
+        <div class="setting-row">
+          <div class="grow"><div class="name">当前目录</div>
+            <div class="dir-path" id="set-root" title="${esc(libraryTarget)}">${esc(libraryTarget)}</div></div>
+          <button class="btn sm" id="set-root-pick" type="button">选择目录…</button>
+        </div>
+        <label class="setting-check"><input type="checkbox" id="set-root-migrate"> 迁移现有片库文件到新目录（复制，旧目录保留）</label>
+        <div class="desc" style="margin-top:6px">迁移会把现有 Part 视频、字幕和报告复制到新目录；不勾选则只切换目录，旧文件不动。</div>
+        <div class="dir-actions"><button class="btn" id="set-sync" type="button">保存并扫描</button></div>
+      </div>
+
+      <div class="field">
         <label>外观</label>
         <div class="setting-row">
           <div class="grow"><div class="name">主题</div><div class="desc">暗色档案室 / 亮色羊皮纸；亮色用墨绿、黄铜与珊瑚色。</div></div>
@@ -148,19 +161,6 @@ export async function openSettings() {
         <div class="panel-blocks" id="panel-blocks">
           ${lookupOrder.map((key, index) => blockHtml(key, index)).join('')}
         </div>
-      </div>
-
-      <div class="field">
-        <label>片库目录</label>
-        <div class="desc">uttu-extractor 的 output 目录。修改后会重新扫描 <span class="mono">part.json</span>。</div>
-        <div class="setting-row">
-          <div class="grow"><div class="name">当前目录</div>
-            <div class="dir-path" id="set-root" title="${esc(libraryTarget)}">${esc(libraryTarget)}</div></div>
-          <button class="btn sm" id="set-root-pick" type="button">选择目录…</button>
-        </div>
-        <label class="setting-check"><input type="checkbox" id="set-root-migrate"> 迁移现有片库文件到新目录（复制，旧目录保留）</label>
-        <div class="desc" style="margin-top:6px">迁移会把现有 Part 视频、字幕和报告复制到新目录；不勾选则只切换目录，旧文件不动。</div>
-        <div class="dir-actions"><button class="btn" id="set-sync" type="button">保存并扫描</button></div>
       </div>
 
       <div class="field">
