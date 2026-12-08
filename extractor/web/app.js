@@ -40,6 +40,32 @@
     toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3800);
   }
 
+  function errorReason(stage, message) {
+    const text = `${stage || ""} ${message || ""}`.toLowerCase();
+    if (/youtube chapter|derive part boundar|could not find a youtube chapter|no youtube chapters|章节标记|没有.*章节/.test(text)) {
+      return "录像缺少该 Part 的章节标记";
+    }
+    if (/no caption|caption track|english timing|no usable english|asr|whisper|字幕|时间轴/.test(text)) {
+      return "缺少英文字幕 / 时间轴";
+    }
+    if (/could not acquire|could not obtain a usable video|download|yt-dlp/.test(text)) {
+      return "视频下载失败";
+    }
+    if (/encode|split|ffmpeg/.test(text)) {
+      return "视频裁切失败";
+    }
+    if (/boundary/.test(text)) {
+      return "Part 边界推导失败";
+    }
+    if (/timeout|timed out/.test(text)) {
+      return "请求超时";
+    }
+    if (/chapter/.test(text)) {
+      return "章节读取失败";
+    }
+    return "处理失败";
+  }
+
   async function api(path, options = {}) {
     const response = await fetch(path, {
       headers: { "Content-Type": "application/json" },
@@ -220,7 +246,9 @@
     const titleZh = (data && data.title_zh) || chapter.title_zh || "";
     const label = (data && data.label) || "";
     const partsLabel = data ? `${parts.length} Part` : (loading ? "读取中" : "未读取");
-    const errorBadge = error ? `<span class="badge warn">错误</span>` : "";
+    const errorBadge = error
+      ? `<span class="badge warn" title="${esc(error)}">${esc(errorReason("", error))}</span>`
+      : "";
     const localBadge = localChapterBadge(path) || (data ? `<span class="badge ghost">未提取</span>` : "");
 
     let partsHtml = "";
@@ -228,7 +256,7 @@
       if (loading) {
         partsHtml = `<div class="leaf-loading"><span class="spinner"></span>正在读取该章的 Part…</div>`;
       } else if (error) {
-        partsHtml = `<div class="leaf-error">读取失败：${esc(error)}</div>`;
+        partsHtml = `<div class="leaf-error" title="${esc(error)}">${esc(errorReason("", error))}</div>`;
       } else if (data) {
         for (const part of parts) {
           const checked = isSelected(path, part.number) ? "checked" : "";
@@ -476,7 +504,7 @@
     const progress = Math.max(0, Math.min(100, Number(snapshot.progress) || 0));
     $("progressBar").style.width = `${progress}%`;
     $("progressText").textContent = `${progress.toFixed(0)}%`;
-    $("jobCounts").textContent = `${snapshot.outputs.length} published · ${snapshot.errors.length} errors`;
+    $("jobCounts").textContent = `${snapshot.outputs.length} 已发布 · ${snapshot.errors.length} 失败`;
     $("cancelBtn").classList.toggle("hidden", !["queued", "running"].includes(status));
     const cancelPending = Boolean(snapshot.cancel_requested) && ["queued", "running"].includes(status);
     $("cancelBtn").disabled = cancelPending;
@@ -485,9 +513,13 @@
     const errorsBox = $("errorsBox");
     if (snapshot.errors && snapshot.errors.length) {
       errorsBox.classList.remove("hidden");
-      errorsBox.innerHTML = `<h3>错误汇总</h3><ul>${snapshot.errors.map((error) =>
-        `<li>${esc(error.stage)} · Part ${esc(error.part)} · ${esc(error.message)}</li>`
-      ).join("")}</ul>`;
+      errorsBox.innerHTML = `<h3>错误汇总</h3><ul>${snapshot.errors.map((error) => {
+        const reason = errorReason(error.stage, error.message);
+        const detail = String(error.message || "");
+        const shortDetail = detail.length > 220 ? `${detail.slice(0, 220)}…` : detail;
+        return `<li><b class="err-reason">${esc(reason)}</b><span class="err-meta">Part ${esc(error.part ?? "—")}${error.stage ? ` · ${esc(error.stage)}` : ""}</span>` +
+          `<div class="err-detail" title="${esc(detail)}">${esc(shortDetail)}</div></li>`;
+      }).join("")}</ul>`;
     } else {
       errorsBox.classList.add("hidden");
       errorsBox.innerHTML = "";
