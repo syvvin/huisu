@@ -259,7 +259,7 @@ def main() -> int:
         window.events.shown += lambda: threading.Timer(0.2, apply_rounded_corners).start()
         window.events.closing += lambda: stop_server()
         window.events.closed += lambda: threading.Timer(0.3, lambda: os._exit(0)).start()
-        log(f"opening frameless desktop window {APP} 0.0.1")
+        log(f"opening frameless desktop window {APP} 0.0.2")
         webview.start(debug=False, private_mode=False)
         log("window closed")
         return 0
