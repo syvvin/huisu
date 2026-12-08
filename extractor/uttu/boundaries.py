@@ -274,39 +274,6 @@ def derive_boundaries(parts: list[Part], meta: VideoMeta) -> list[Boundary]:
         used.add(best[1])
         last_index = best[1]
 
-    # Some recordings omit the chapter marker for a Part but still contain a
-    # nearby "Story Trails"/"Outro" chapter at that position.  Map an unmatched
-    # Part to that extra chapter before giving up; the pipeline trims the
-    # resulting segment after the site transcript's last cue.
-    for position, part in enumerate(parts):
-        if part.key in anchors:
-            continue
-        earlier = [anchors[item.key] for item in parts[:position] if item.key in anchors]
-        later = [anchors[item.key] for item in parts[position + 1:] if item.key in anchors]
-        prev_index = max(earlier) if earlier else -1
-        next_index = min(later) if later else len(chapters)
-        for index in range(prev_index + 1, next_index):
-            if index in used:
-                continue
-            title = str(chapters[index].get("title") or "")
-            if not is_extra(title):
-                continue
-            # A short "Outro" cannot contain a long dialogue Part.  Keep the
-            # mapping only when the extra chapter is long enough.
-            candidate_duration = (
-                float(chapters[index].get("end_time", 0))
-                - float(chapters[index].get("start_time", 0))
-            )
-            if part.word_count and candidate_duration < max(30.0, part.word_count / 4.0):
-                continue
-            anchors[part.key] = index
-            used.add(index)
-            log.warning(
-                "Mapped Part %s (%s) to extra chapter %s: %s.",
-                part.number, part.title_en, index, title,
-            )
-            break
-
     if len(anchors) < len(parts):
         # Fallback: if there are exactly as many non-extra chapters as Parts,
         # and they are all in order, map them 1:1.
