@@ -364,7 +364,10 @@ class JobManager:
                 continue
             boundary = bound_by_key.get(part.key)
             if boundary is None:
-                job.error(f"Part {part.number} has no derived boundary.", stage="boundary", path=path, part=part.number)
+                job.error(
+                    f"录像中没有 Part {part.number} 的章节标记，可能是该录像未包含这个 Part。",
+                    stage="boundary", path=path, part=part.number,
+                )
                 processed += 1
                 job.set(progress=(done + processed) / max(1, total) * 100.0)
                 continue
