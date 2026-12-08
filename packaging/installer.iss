@@ -1,6 +1,6 @@
-﻿; 回溯 0.0.1 installer (Inno Setup 6)
+﻿; 回溯 0.0.2 installer (Inno Setup 6)
 #define MyAppName "回溯"
-#define MyAppVersion "0.0.1"
+#define MyAppVersion "0.0.2"
 #define MyAppPublisher "回溯"
 #define MyAppExeName "回溯.exe"
 
@@ -16,15 +16,15 @@ DisableProgramGroupPage=yes
 DisableDirPage=no
 PrivilegesRequired=lowest
 OutputDir=..\release
-OutputBaseFilename=回溯-0.0.1-win64-setup
+OutputBaseFilename=回溯-0.0.2-win64-setup
 SetupIconFile=..\web\favicon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
-VersionInfoVersion=0.0.1.0
-VersionInfoDescription=回溯 0.0.1
+VersionInfoVersion=0.0.2.0
+VersionInfoDescription=回溯 0.0.2
 VersionInfoProductName=回溯
 
 [Languages]
