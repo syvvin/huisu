@@ -63,7 +63,7 @@ CSV 来自 <https://github.com/Maximax67/Words-CEFR-Dataset>（MIT）。
 产物：
 
 ```text
-release\回溯-0.0.1-win64-setup.exe
+release\回溯-0.0.2-win64-setup.exe
 ```
 
 安装包会把 Python、WebView2、ffmpeg、ffprobe、yt-dlp、ECDICT、CEFR 和资源提取器一起打包；安装目录可选任意盘。
