@@ -154,11 +154,6 @@ begin
     Log('Legacy install removed')
   else
     Log('Legacy install could not be fully removed');
-
-  DelTree(ExpandConstant('{autoprograms}\回溯'), True, True, True);
-  DelTree(ExpandConstant('{commonprograms}\回溯'), True, True, True);
-  DeleteFile(ExpandConstant('{autodesktop}\回溯.lnk'));
-  DeleteFile(ExpandConstant('{commondesktop}\回溯.lnk'));
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
