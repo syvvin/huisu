@@ -16,6 +16,7 @@ DisableProgramGroupPage=yes
 UsePreviousAppDir=no
 AppendDefaultDirName=yes
 UsePreviousGroup=no
+UsePreviousTasks=no
 DisableDirPage=no
 PrivilegesRequired=lowest
 OutputDir=..\release
@@ -34,7 +35,7 @@ VersionInfoProductName=回溯
 Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "快捷方式："; Flags: unchecked
+Name: "desktopicon"; Description: "添加快捷方式"; GroupDescription: "快捷方式："
 
 [Files]
 Source: "..\dist\Huisu\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -43,10 +44,12 @@ Source: "bin\MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteaft
 [InstallDelete]
 Type: files; Name: "{app}\回溯.exe"
 Type: filesandordirs; Name: "{autoprograms}\Huisu"
+Type: files; Name: "{autoprograms}\Huisu.lnk"
+Type: filesandordirs; Name: "{autoprograms}\回溯"
 Type: files; Name: "{autodesktop}\Huisu.lnk"
 
 [Icons]
-Name: "{group}\回溯"; Filename: "{app}\{#MyAppExeName}"
+Name: "{autoprograms}\回溯"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\回溯"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
