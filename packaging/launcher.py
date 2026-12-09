@@ -88,13 +88,32 @@ def stop_server() -> None:
         log("STOP SERVER ERROR\n" + traceback.format_exc())
 
 
+def request_restore() -> bool:
+    """Ask the running app to restore its WebView before focusing it."""
+    try:
+        request = urllib.request.Request(
+            URL + "api/window/restore",
+            data=b"{}",
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=3) as response:
+            return response.status == 200
+    except Exception:
+        return False
+
+
 def focus_existing() -> bool:
     try:
-        hwnd = ctypes.windll.user32.FindWindowW(None, APP)
+        user32 = ctypes.windll.user32
+        hwnd = user32.FindWindowW(None, APP)
         if not hwnd:
             return False
-        ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-        ctypes.windll.user32.SetForegroundWindow(hwnd)
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x0043)  # NOMOVE|NOSIZE|SHOWWINDOW
+        user32.BringWindowToTop(hwnd)
+        user32.SetForegroundWindow(hwnd)
+        user32.SetFocus(hwnd)
         return True
     except Exception:
         return False
@@ -233,6 +252,7 @@ def main() -> int:
         # Wait for it to release the port, or bring an existing window forward.
         for _ in range(50):
             if app_ready():
+                request_restore()
                 if focus_existing():
                     log("focused existing instance")
                     return 0
