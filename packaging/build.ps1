@@ -27,7 +27,7 @@ Write-Host "PyInstaller..." -ForegroundColor Cyan
 python -m PyInstaller --noconfirm --clean --distpath dist --workpath build "packaging\回溯.spec"
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller 失败" }
 
-if (-not (Test-Path "dist\回溯\回溯.exe")) { throw "没有生成 dist\回溯\回溯.exe" }
+if (-not (Test-Path "dist\Huisu\Huisu.exe")) { throw "没有生成 dist\Huisu\Huisu.exe" }
 
 if ($SkipInstaller) {
   Write-Host "跳过安装包（-SkipInstaller）" -ForegroundColor Yellow
