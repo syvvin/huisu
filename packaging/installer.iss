@@ -11,7 +11,7 @@ AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={code:GetDefaultDir}
-DefaultGroupName=Huisu
+DefaultGroupName=回溯
 DisableProgramGroupPage=yes
 UsePreviousAppDir=no
 UsePreviousGroup=no
@@ -41,10 +41,12 @@ Source: "bin\MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteaft
 
 [InstallDelete]
 Type: files; Name: "{app}\回溯.exe"
+Type: filesandordirs; Name: "{autoprograms}\Huisu"
+Type: files; Name: "{autodesktop}\Huisu.lnk"
 
 [Icons]
-Name: "{group}\Huisu"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\Huisu"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{group}\回溯"; Filename: "{app}\{#MyAppExeName}"
+Name: "{autodesktop}\回溯"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "正在准备内嵌 WebView2 运行时…"; Flags: waituntilterminated
@@ -67,20 +69,6 @@ begin
     Result := Value;
 end;
 
-function ReplaceLegacyName(Value: String): String;
-var
-  P: Integer;
-begin
-  Result := Value;
-  P := Pos('回溯', Result);
-  while P > 0 do
-  begin
-    Result := Copy(Result, 1, P - 1) + 'Huisu' +
-              Copy(Result, P + Length('回溯'), Length(Result));
-    P := Pos('回溯', Result);
-  end;
-end;
-
 function GetDefaultDir(Param: String): String;
 var
   Old: String;
@@ -90,7 +78,7 @@ begin
     Old := ReadInstallLocation(HKLM);
   if (Old <> '') and DirExists(Old) then
   begin
-    Result := ReplaceLegacyName(RemoveBackslashUnlessRoot(Old));
+    Result := RemoveBackslashUnlessRoot(Old);
     Log('Using previous install location: ' + Result);
     Exit;
   end;
