@@ -4,7 +4,6 @@ from __future__ import annotations
 import ctypes
 import os
 import socket
-import subprocess
 import sys
 import threading
 import time
@@ -15,6 +14,7 @@ from pathlib import Path
 HOST = "127.0.0.1"
 PORT = 8766
 APP = "回溯"
+APP_DIR = "Huisu"
 URL = f"http://{HOST}:{PORT}/"
 
 if not getattr(sys, "frozen", False):
@@ -27,7 +27,7 @@ def base_dir() -> Path:
 
 def data_root() -> Path:
     local = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
-    folder = local / APP
+    folder = local / APP_DIR
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 
@@ -180,31 +180,6 @@ class WindowApi:
         if isinstance(result, (list, tuple)):
             return str(result[0]) if result else ""
         return str(result)
-
-    def restart_app(self) -> bool:
-        """Restart the desktop app after a data-directory change."""
-        # Stop the old server first; otherwise the new instance sees port
-        # 8766 ready and focuses this window instead of opening a new one.
-        stop_server()
-        try:
-            if getattr(sys, "frozen", False):
-                args = [sys.executable]
-                cwd = Path(sys.executable).resolve().parent
-            else:
-                root = Path(__file__).resolve().parent.parent
-                args = [sys.executable, str(root / "packaging" / "launcher.py")]
-                cwd = root
-            subprocess.Popen(
-                args,
-                cwd=str(cwd),
-                close_fds=True,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-        except Exception:
-            log("RESTART ERROR\n" + traceback.format_exc())
-            return False
-        threading.Timer(0.6, lambda: os._exit(0)).start()
-        return True
 
     def set_fullscreen(self, flag: bool) -> bool:
         want = bool(flag)
