@@ -197,12 +197,18 @@ def load() -> bool:
                 )
 
         conn.execute("DELETE FROM settings WHERE key != 'library_root'")
-        for key, value in (payload.get("settings") or {}).items():
+        payload_settings = payload.get("settings") or {}
+        for key, value in payload_settings.items():
             if key == "library_root":
                 continue
             conn.execute(
                 "INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)",
                 (key, json.dumps(value, ensure_ascii=False)),
+            )
+        if isinstance(payload_settings.get("library_root"), str):
+            conn.execute(
+                "INSERT OR REPLACE INTO settings(key,value) VALUES('library_root',?)",
+                (json.dumps(payload_settings["library_root"], ensure_ascii=False),),
             )
 
     save()
