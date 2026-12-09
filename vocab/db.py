@@ -160,11 +160,15 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     target = Path(path or config.DB_PATH)
     target.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(target), timeout=30, check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    conn.execute("PRAGMA foreign_keys=ON")
-    return conn
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA foreign_keys=ON")
+        return conn
+    except Exception:
+        conn.close()
+        raise
 
 
 def connection() -> sqlite3.Connection:
@@ -187,7 +191,45 @@ def tx() -> Iterator[sqlite3.Connection]:
         raise
 
 
-def init_db() -> None:
+def _drop_connection() -> None:
+    conn = getattr(_local, "conn", None)
+    if conn is not None:
+        try:
+            conn.close()
+        except sqlite3.Error:
+            pass
+        _local.conn = None
+
+
+def _is_corrupt(exc: sqlite3.DatabaseError) -> bool:
+    message = str(exc).lower()
+    return any(term in message for term in (
+        "malformed", "not a database", "file is encrypted", "disk image is malformed",
+    ))
+
+
+def _quarantine_database() -> None:
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    target = config.DB_PATH
+    for suffix in ("", "-wal", "-shm"):
+        path = Path(str(target) + suffix)
+        if not path.exists():
+            continue
+        destination = path.with_name(path.name + f".corrupt-{stamp}")
+        try:
+            path.replace(destination)
+            continue
+        except OSError as exc:
+            print(f"[db] could not move {path.name}: {exc}")
+        # A locked/corrupt database must not block startup.  The state file is
+        # authoritative, so an unreadable index can be discarded.
+        try:
+            path.write_bytes(b"")
+        except OSError as exc:
+            print(f"[db] could not clear {path.name}: {exc}")
+
+
+def _create_schema() -> None:
     conn = connection()
     conn.executescript(SCHEMA)
     conn.commit()
@@ -195,6 +237,18 @@ def init_db() -> None:
     if not row:
         conn.execute("INSERT OR REPLACE INTO meta(key,value) VALUES('schema','1')")
         conn.commit()
+
+
+def init_db() -> None:
+    try:
+        _create_schema()
+    except sqlite3.DatabaseError as exc:
+        if not _is_corrupt(exc):
+            raise
+        _drop_connection()
+        _quarantine_database()
+        print(f"[db] quarantined corrupt database: {exc}")
+        _create_schema()
 
 
 def rows(sql: str, params: Iterable[Any] = ()) -> list[sqlite3.Row]:
