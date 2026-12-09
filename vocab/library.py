@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +49,49 @@ def library_root() -> Path:
     else:
         path = config.DEFAULT_LIBRARY_ROOT
     return path
+
+
+def _move_library(source: Path, target: Path) -> None:
+    if source == target or not source.exists():
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if not target.exists():
+        try:
+            source.rename(target)
+        except OSError:
+            shutil.move(str(source), str(target))
+        return
+    for item in source.iterdir():
+        destination = target / item.name
+        if item.is_dir():
+            if destination.exists():
+                shutil.copytree(item, destination, dirs_exist_ok=True)
+                shutil.rmtree(item, ignore_errors=True)
+            else:
+                item.rename(destination)
+        elif not destination.exists():
+            item.rename(destination)
+    try:
+        source.rmdir()
+    except OSError:
+        pass
+
+
+def migrate_legacy_root() -> None:
+    """Move the old Chinese *default* library path to Huisu once.
+
+    A configured library_root is always a user choice and must never be
+    rewritten, even when it contains the old app name.
+    """
+    configured = str(db.get_setting("library_root", "") or "").strip()
+    if configured:
+        return
+    legacy = config.LEGACY_LIBRARY_ROOT
+    target = config.DEFAULT_LIBRARY_ROOT
+    if legacy and target and legacy != target and legacy.exists():
+        _move_library(legacy, target)
+        db.set_setting("library_root", str(target))
+        print(f"[library] migrated {legacy} -> {target}")
 
 
 def _int(value: Any, default: int = 0) -> int:
@@ -227,12 +271,13 @@ def sync(root: Path | None = None) -> dict[str, Any]:
             conn.execute("UPDATE parts SET missing=0 WHERE dir=?", (item["dir"],))
 
         missing_ids: list[int] = []
-        if items:
-            for dir_name, old in existing.items():
-                if dir_name not in seen:
-                    conn.execute("UPDATE parts SET missing=1 WHERE dir=?", (dir_name,))
-                    missing_ids.append(old["id"])
-        if missing_ids:
+        for dir_name, old in existing.items():
+            if dir_name not in seen:
+                conn.execute("UPDATE parts SET missing=1 WHERE dir=?", (dir_name,))
+                missing_ids.append(old["id"])
+        # An empty root is a legitimate library switch, not a deletion signal.
+        # Keep linked progress so switching back restores the parts intact.
+        if missing_ids and items:
             marks = ",".join("?" for _ in missing_ids)
             for table in ("part_progress", "word_parts", "word_contexts", "reviews"):
                 conn.execute(f"DELETE FROM {table} WHERE part_id IN ({marks})", missing_ids)
