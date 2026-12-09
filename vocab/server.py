@@ -379,6 +379,39 @@ def api_library_root(_q: dict, body: Any) -> dict:
             "migrated": migrate}
 
 
+def api_restore_window(_q: dict, _body: Any) -> dict:
+    """Restore/focus the pywebview window when a second launcher starts."""
+    try:
+        import webview
+        windows = list(getattr(webview, "windows", []) or [])
+        if not windows:
+            return {"ok": False}
+        window = windows[0]
+        try:
+            window.show()
+        except Exception:
+            pass
+        try:
+            window.restore()
+        except Exception:
+            pass
+        try:
+            width = max(1040, int(window.width))
+            height = max(680, int(window.height))
+            window.resize(width + 1, height)
+            window.resize(width, height)
+        except Exception:
+            pass
+        try:
+            window.evaluate_js("window.dispatchEvent(new Event('resize'))")
+        except Exception:
+            pass
+        return {"ok": True}
+    except Exception:
+        traceback.print_exc()
+        return {"ok": False}
+
+
 def api_state_info(_q: dict, _body: Any) -> dict:
     return state.info()
 
@@ -555,6 +588,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(api_sync(q, body))
             if path == "/api/library/root":
                 return self._json(api_library_root(q, body))
+            if path == "/api/window/restore":
+                return self._json(api_restore_window(q, body))
             if path == "/api/progress":
                 return self._json(api_progress(q, body))
             if path == "/api/settings":
@@ -686,6 +721,16 @@ def serve(host: str = "127.0.0.1", port: int = 8766, open_browser: bool = False,
     global _httpd
     db.init_db()
     state.load()
+    # Older builds could leave library_root out of the index even though the
+    # authoritative state file still has it.  Restore it before any legacy
+    # path migration so a custom library is never replaced by the default one.
+    try:
+        payload = json.loads(config.STATE_PATH.read_text(encoding="utf-8"))
+        configured_root = str((payload.get("settings") or {}).get("library_root") or "").strip()
+        if configured_root:
+            db.set_setting("library_root", configured_root)
+    except (OSError, ValueError, TypeError):
+        pass
     if sync_first:
         try:
             library.migrate_legacy_root()
