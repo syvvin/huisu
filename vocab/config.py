@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -14,10 +15,99 @@ EXTRACTOR_DIR = (RESOURCE_DIR / "extractor") if FROZEN else (ROOT / "extractor")
 FFMPEG_DIR = (RESOURCE_DIR / "ffmpeg") if FROZEN else None
 
 APP_NAME = "回溯"
+APP_DIR = "Huisu"
+
+
+def _merge_tree(source: Path, target: Path) -> None:
+    target.mkdir(parents=True, exist_ok=True)
+    for item in source.iterdir():
+        destination = target / item.name
+        if item.is_dir():
+            if destination.exists():
+                _merge_tree(item, destination)
+            else:
+                try:
+                    item.rename(destination)
+                except OSError:
+                    shutil.copytree(item, destination, dirs_exist_ok=True)
+                    shutil.rmtree(item, ignore_errors=True)
+        elif not destination.exists():
+            try:
+                item.rename(destination)
+            except OSError:
+                shutil.copy2(item, destination)
+                item.unlink(missing_ok=True)
+    try:
+        source.rmdir()
+    except OSError:
+        pass
+
+
+def _move_data(source: Path, target: Path) -> None:
+    if source == target or not source.exists():
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if not target.exists():
+        try:
+            source.rename(target)
+        except OSError:
+            shutil.move(str(source), str(target))
+    else:
+        _merge_tree(source, target)
+
+
+def _migrate_frozen_appdata() -> None:
+    """Move the old Chinese AppData/records location to Huisu on first launch."""
+    legacy_root = (_local / APP_NAME).resolve()
+    if not legacy_root.exists():
+        return
+    legacy_config = legacy_root / "app.json"
+    payload: dict = {}
+    try:
+        loaded = json.loads(legacy_config.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            payload = loaded
+    except (OSError, ValueError):
+        payload = {}
+    override = str(payload.get("data_dir") or "").strip()
+    # An explicit data_dir is a user choice from an older build.  Leave that
+    # path alone; only the default Chinese AppData location is migrated.
+    if not override:
+        try:
+            _move_data(legacy_root / "data", APPDATA_ROOT / "data")
+        except OSError:
+            pass
+    if legacy_config.exists():
+        try:
+            if not CONFIG_PATH.exists():
+                if payload.get("data_dir"):
+                    CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+                    CONFIG_PATH.write_text(
+                        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
+                else:
+                    CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+                    legacy_config.replace(CONFIG_PATH)
+            legacy_config.unlink(missing_ok=True)
+        except OSError:
+            pass
+    # Remove the old Chinese AppData root when only logs/empty folders remain.
+    try:
+        if not (legacy_root / "data").exists() and not legacy_config.exists():
+            for child in list(legacy_root.iterdir()):
+                if child.is_dir():
+                    shutil.rmtree(child, ignore_errors=True)
+                else:
+                    child.unlink(missing_ok=True)
+            legacy_root.rmdir()
+    except OSError:
+        pass
+
 
 if FROZEN:
     _local = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
-    APPDATA_ROOT = (_local / APP_NAME).resolve()
+    APPDATA_ROOT = (_local / APP_DIR).resolve()
     CONFIG_PATH = APPDATA_ROOT / "app.json"
     DEFAULT_DATA_DIR = APPDATA_ROOT / "data"
     # Extractor source-video cache is intentionally independent of the
@@ -25,8 +115,10 @@ if FROZEN:
     # media cache.
     EXTRACTOR_DATA_DIR = DEFAULT_DATA_DIR / "extractor"
     DEFAULT_LIBRARY_ROOT = Path(os.environ.get(
-        "VOCAB_LIBRARY_ROOT", Path.home() / "Videos" / APP_NAME))
+        "VOCAB_LIBRARY_ROOT", Path.home() / "Videos" / APP_DIR))
+    LEGACY_LIBRARY_ROOT = Path.home() / "Videos" / APP_NAME
     CEFR_PATH = RESOURCE_DIR / "vocab" / "data" / "cefr.json.gz"
+    _migrate_frozen_appdata()
 else:
     APPDATA_ROOT = (ROOT / "data").resolve()
     CONFIG_PATH = APPDATA_ROOT / "app.json"
@@ -34,6 +126,7 @@ else:
     EXTRACTOR_DATA_DIR = DEFAULT_DATA_DIR / "extractor"
     DEFAULT_LIBRARY_ROOT = Path(os.environ.get(
         "VOCAB_LIBRARY_ROOT", ROOT.parent / "uttu-extractor" / "output"))
+    LEGACY_LIBRARY_ROOT = None
     CEFR_PATH = ROOT / "vocab" / "data" / "cefr.json.gz"
 
 
