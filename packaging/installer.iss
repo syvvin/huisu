@@ -10,10 +10,11 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={code:GetDefaultDir}
+DefaultDirName={localappdata}\Programs\Huisu
 DefaultGroupName=回溯
 DisableProgramGroupPage=yes
-UsePreviousAppDir=no
+UsePreviousAppDir=yes
+AppendDefaultDirName=yes
 UsePreviousGroup=no
 DisableDirPage=no
 PrivilegesRequired=lowest
@@ -67,22 +68,6 @@ begin
   Result := '';
   if RegQueryStringValue(RootKey, LegacyUninstallKey, 'InstallLocation', Value) then
     Result := Value;
-end;
-
-function GetDefaultDir(Param: String): String;
-var
-  Old: String;
-begin
-  Old := ReadInstallLocation(HKCU);
-  if Old = '' then
-    Old := ReadInstallLocation(HKLM);
-  if (Old <> '') and DirExists(Old) then
-  begin
-    Result := RemoveBackslashUnlessRoot(Old);
-    Log('Using previous install location: ' + Result);
-    Exit;
-  end;
-  Result := ExpandConstant('{localappdata}\Programs\Huisu');
 end;
 
 function InitializeSetup(): Boolean;
