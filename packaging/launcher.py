@@ -72,12 +72,107 @@ def apply_rounded_corners() -> None:
         hwnd = ctypes.windll.user32.FindWindowW(None, APP)
         if not hwnd:
             return
-        preference = ctypes.c_int(2)  # DWMWCP_ROUND
-        ctypes.windll.dwmapi.DwmSetWindowAttribute(
-            hwnd, 33, ctypes.byref(preference), ctypes.sizeof(preference)
-        )
+        _set_window_rounding(hwnd, True)
     except Exception:
         log("ROUND CORNERS ERROR\n" + traceback.format_exc())
+
+
+class _RECT(ctypes.Structure):
+    _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
+                ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+
+class _MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_ulong), ("rcMonitor", _RECT),
+                ("rcWork", _RECT), ("dwFlags", ctypes.c_ulong)]
+
+
+def _window_handle() -> int:
+    return int(ctypes.windll.user32.FindWindowW(None, APP) or 0)
+
+
+def _set_window_rounding(hwnd: int, rounded: bool) -> None:
+    """Square off a maximized/fullscreen window and drop its 1px DWM border."""
+    if not hwnd:
+        return
+    try:
+        dwm = ctypes.windll.dwmapi
+        preference = ctypes.c_int(2 if rounded else 1)
+        dwm.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(preference), ctypes.sizeof(preference))
+        # Windows 11: remove the native resize border while fullscreen.
+        color = ctypes.c_uint(0xFFFFFFFF if rounded else 0xFFFFFFFE)
+        dwm.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(color), ctypes.sizeof(color))
+    except Exception:
+        log("WINDOW FRAME ERROR\n" + traceback.format_exc())
+
+
+def _set_native_fullscreen(window, enable: bool) -> bool:
+    hwnd = _window_handle()
+    if not hwnd:
+        return False
+    user32 = ctypes.windll.user32
+    get_long = getattr(user32, "GetWindowLongPtrW", user32.GetWindowLongW)
+    set_long = getattr(user32, "SetWindowLongPtrW", user32.SetWindowLongW)
+    get_long.restype = ctypes.c_longlong
+    set_long.restype = ctypes.c_longlong
+    get_long.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    set_long.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_longlong]
+    try:
+        if enable:
+            style = int(get_long(hwnd, -16)) & 0xFFFFFFFF
+            exstyle = int(get_long(hwnd, -20)) & 0xFFFFFFFF
+            rect = _RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(rect))
+            was_zoomed = bool(user32.IsZoomed(hwnd))
+            monitor = user32.MonitorFromWindow(hwnd, 2)  # MONITOR_DEFAULTTONEAREST
+            info = _MONITORINFO()
+            info.cbSize = ctypes.sizeof(info)
+            if not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+                return False
+            window._fullscreen_state = {
+                "style": style, "exstyle": exstyle,
+                "rect": (rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top),
+                "zoomed": was_zoomed,
+            }
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            # WS_POPUP without caption/thick frame/resize buttons.
+            popup = 0x80000000
+            mask = 0x00C00000 | 0x00040000 | 0x00020000 | 0x00010000 | 0x00080000
+            set_long(hwnd, -16, ctypes.c_longlong(((style & ~mask) | popup) & 0xFFFFFFFF))
+            set_long(hwnd, -20, ctypes.c_longlong((exstyle & ~0x00000301) & 0xFFFFFFFF))
+            user32.SetWindowPos(
+                hwnd, ctypes.c_void_p(-1),
+                info.rcMonitor.left, info.rcMonitor.top,
+                info.rcMonitor.right - info.rcMonitor.left,
+                info.rcMonitor.bottom - info.rcMonitor.top,
+                0x0020 | 0x0040,  # SWP_FRAMECHANGED | SWP_SHOWWINDOW
+            )
+            _set_window_rounding(hwnd, False)
+            user32.SetForegroundWindow(hwnd)
+            user32.SetFocus(hwnd)
+            return True
+        state = getattr(window, "_fullscreen_state", None)
+        if not state:
+            return True
+        set_long(hwnd, -16, ctypes.c_longlong(state["style"]))
+        set_long(hwnd, -20, ctypes.c_longlong(state["exstyle"]))
+        if state["zoomed"]:
+            user32.ShowWindow(hwnd, 3)  # SW_MAXIMIZE
+            _set_window_rounding(hwnd, False)
+        else:
+            x, y, w, h = state["rect"]
+            user32.ShowWindow(hwnd, 9)
+            user32.SetWindowPos(
+                hwnd, ctypes.c_void_p(-2), x, y, w, h,
+                0x0020 | 0x0040,  # SWP_FRAMECHANGED | SWP_SHOWWINDOW
+            )
+            _set_window_rounding(hwnd, True)
+        window._fullscreen_state = None
+        user32.SetForegroundWindow(hwnd)
+        return True
+    except Exception:
+        log("FULLSCREEN ERROR\n" + traceback.format_exc())
+        return False
 
 
 def stop_server() -> None:
@@ -126,7 +221,7 @@ class WindowApi:
         self._window = None
         self._maximized = False
         self._fullscreen = False
-        self._normal_size = None
+        self._fullscreen_state = None
 
     def minimize(self) -> None:
         if self._window:
@@ -138,9 +233,11 @@ class WindowApi:
         if self._maximized:
             self._window.restore()
             self._maximized = False
+            threading.Timer(0.12, lambda: _set_window_rounding(_window_handle(), True)).start()
         else:
             self._window.maximize()
             self._maximized = True
+            threading.Timer(0.12, lambda: _set_window_rounding(_window_handle(), False)).start()
         return self._maximized
 
     def close_window(self) -> None:
@@ -205,23 +302,15 @@ class WindowApi:
         if not self._window:
             return False
         if want and not self._fullscreen:
-            try:
-                self._normal_size = (self._window.width, self._window.height)
-            except Exception:
-                self._normal_size = None
             self._fullscreen = True
-            self._window.toggle_fullscreen()
+            if not _set_native_fullscreen(self, True):
+                self._window.toggle_fullscreen()
         elif not want and self._fullscreen:
             self._fullscreen = False
-            self._window.toggle_fullscreen()
-            # pywebview's frameless restore can fall back to min_size; restore
-            # the exact user-visible window size captured before fullscreen.
-            if self._normal_size:
+            if not _set_native_fullscreen(self, False):
+                self._window.toggle_fullscreen()
                 if self._maximized:
                     self._window.maximize()
-                else:
-                    self._window.resize(*self._normal_size)
-            threading.Timer(0.15, apply_rounded_corners).start()
         return self._fullscreen
 
 
