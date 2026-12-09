@@ -90,50 +90,40 @@ export async function openSettings() {
     <div class="modal-body">
 
       <div class="field">
-        <label>学习记录</label>
+        <div class="field-head">
+          <h2>学习记录</h2>
+          <button class="help-dot" type="button" data-help="数据目录保存 state.json、vocab.db 和缩略图。修改后需要重启应用；可选择迁移现有记录。提取器视频缓存不随学习记录迁移。" aria-label="学习记录目录说明">?</button>
+          <span class="field-meta" id="set-state-count">${stateInfo ? `${stateInfo.words} 词 · ${stateSize}` : ''}</span>
+        </div>
         <div class="setting-row">
           <div class="grow"><div class="name">学习记录目录</div>
             <div class="dir-path" id="set-data-dir" title="${esc(dataTarget)}">${esc(dataTarget)}</div></div>
           <button class="btn sm" id="set-data-pick" type="button">选择目录…</button>
         </div>
-        <label class="setting-check"><input type="checkbox" id="set-data-migrate"> 迁移现有学习记录到新目录</label>
-        <div class="desc" style="margin-top:6px">更改后需要重启应用生效。</div>
-        <div class="dir-actions"><button class="btn" id="set-data-save" type="button">保存目录</button></div>
-        <details class="setting-details">
-          <summary>存储与迁移说明</summary>
-          <div class="details-body">
-            <div class="setting-row">
-              <div class="grow"><div class="name">数据文件</div>
-                <div class="desc mono" id="set-state-path" title="${esc(stateInfo?.path || '')}">${esc(stateInfo?.path || 'data/state.json')}</div></div>
-              <span class="tag" id="set-state-count">${stateInfo ? `${stateInfo.words} 词 · ${stateSize}` : ''}</span>
-            </div>
-            <div class="desc" id="set-state-updated">
-              ${written ? `最近写入：${esc(written)}。` : ''}每次进度、词条、设置变化后自动写回。
-            </div>
-            <div class="desc">迁移会复制 <span class="mono">state.json</span>、<span class="mono">vocab.db</span> 和缩略图；提取器视频缓存不随学习记录迁移。</div>
-          </div>
-        </details>
+        <div class="setting-actions">
+          <label class="setting-check"><input type="checkbox" id="set-data-migrate"> 迁移现有学习记录</label>
+          <button class="btn" id="set-data-save" type="button">保存目录</button>
+        </div>
       </div>
 
       <div class="field">
-        <label>片库目录</label>
+        <div class="field-head">
+          <h2>片库目录</h2>
+          <button class="help-dot" type="button" data-help="片库目录保存视频、字幕和报告。修改后立即重新扫描；迁移会复制现有文件，旧目录保留。" aria-label="片库目录说明">?</button>
+        </div>
         <div class="setting-row">
           <div class="grow"><div class="name">当前目录</div>
             <div class="dir-path" id="set-root" title="${esc(libraryTarget)}">${esc(libraryTarget)}</div></div>
           <button class="btn sm" id="set-root-pick" type="button">选择目录…</button>
         </div>
-        <label class="setting-check"><input type="checkbox" id="set-root-migrate"> 迁移现有片库文件到新目录（复制，旧目录保留）</label>
-        <div class="dir-actions"><button class="btn" id="set-sync" type="button">保存并扫描</button></div>
-        <details class="setting-details">
-          <summary>迁移说明</summary>
-          <div class="details-body">
-            <div class="desc">迁移会把现有 Part 视频、字幕和报告复制到新目录；不勾选则只切换目录，旧文件不动。</div>
-          </div>
-        </details>
+        <div class="setting-actions">
+          <label class="setting-check"><input type="checkbox" id="set-root-migrate"> 迁移现有片库文件（旧目录保留）</label>
+          <button class="btn" id="set-sync" type="button">保存并扫描</button>
+        </div>
       </div>
 
       <div class="field">
-        <label>外观</label>
+        <div class="field-head"><h2>外观</h2></div>
         <div class="setting-row">
           <div class="grow"><div class="name">主题</div></div>
           <div class="seg" id="set-theme">
@@ -144,19 +134,20 @@ export async function openSettings() {
       </div>
 
       <div class="field">
-        <label>预习筛选（CEFR）</label>
-        <div class="desc">只把所选级别的词放进预习列表。</div>
+        <div class="field-head">
+          <h2>预习筛选（CEFR）</h2>
+          <button class="help-dot" type="button" data-help="只把所选级别的词放进预习列表。全局设置，所有 Part 共用；默认 B1 + B2，至少保留一个级别。" aria-label="CEFR 筛选说明">?</button>
+        </div>
         <div class="cefr-options" id="cefr-options">
           ${CEFR_LEVELS.map((level) => `<label class="cefr-opt"><input type="checkbox" data-cefr="${level}" ${cefrLevels.has(level) ? 'checked' : ''}><span>${level}</span></label>`).join('')}
         </div>
-        <details class="setting-details">
-          <summary>级别说明</summary>
-          <div class="details-body"><div class="desc">全局设置，所有 Part 共用；默认 B1 + B2，至少保留一个级别。预习页也可以快速切换。</div></div>
-        </details>
       </div>
 
       <div class="field">
-        <label>发音</label>
+        <div class="field-head">
+          <h2>发音</h2>
+          <button class="help-dot" type="button" data-help="词典顶部始终提供英式和美式两个播放按钮；默认口音决定自动播放使用哪一个。在线音频失败时使用浏览器语音合成。" aria-label="发音设置说明">?</button>
+        </div>
         <div class="setting-row">
           <div class="grow"><div class="name">默认口音</div></div>
           <select class="select" id="set-pron-accent">
@@ -165,30 +156,20 @@ export async function openSettings() {
           </select>
         </div>
         <label class="setting-check"><input type="checkbox" id="set-pron-auto" ${settings.pronounce_auto ? 'checked' : ''}> 查词时自动播放默认口音</label>
-        <details class="setting-details">
-          <summary>播放说明</summary>
-          <div class="details-body"><div class="desc">词典顶部始终提供英式和美式两个播放按钮；默认口音决定自动播放使用哪一个。在线音频失败时使用浏览器语音合成。</div></div>
-        </details>
       </div>
 
       <div class="field">
-        <label>查词面板</label>
-        <div class="desc">调整板块顺序和显示内容。</div>
-        <details class="setting-details">
-          <summary>板块与词典内容</summary>
-          <div class="details-body">
-            <div class="panel-blocks" id="panel-blocks">
-              ${lookupOrder.map((key, index) => blockHtml(key, index)).join('')}
-            </div>
-          </div>
-        </details>
+        <div class="field-head">
+          <h2>查词面板</h2>
+          <button class="help-dot" type="button" data-help="按从上到下的顺序显示。勾选词典里的内容就会启用该词典；来源句子和我的备注也是同级板块。" aria-label="查词面板说明">?</button>
+        </div>
+        <div class="panel-blocks" id="panel-blocks">
+          ${lookupOrder.map((key, index) => blockHtml(key, index)).join('')}
+        </div>
       </div>
 
       <div class="field">
-        <label>词典数据</label>
-        <details class="setting-details">
-          <summary>词典状态与缓存</summary>
-          <div class="details-body">
+        <div class="field-head"><h2>词典数据</h2></div>
         <div class="setting-row">
           <div class="grow"><div class="name">ECDICT 离线词库</div>
             <div class="desc">${dict.available ? `${(dict.entries || 0).toLocaleString()} 词条 · ${(dict.size / 1048576).toFixed(0)} MB` : '未构建，请运行 tools/build_ecdict.py'}</div></div>
@@ -200,31 +181,47 @@ export async function openSettings() {
           <span class="tag ${cefrInfo.available ? 'gold' : ''}">${cefrInfo.available ? '就绪' : '缺失'}</span>
         </div>
         <div class="setting-row">
-          <div class="grow"><div class="name">词典缓存</div><div class="desc">清空后下次查词会重新请求在线引擎</div></div>
-          <button class="btn sm" id="set-clear">清空</button>
+          <div class="grow"><div class="name">词典缓存 <button class="help-dot" type="button" data-help="清空后下次查词会重新请求在线引擎。" aria-label="词典缓存说明">?</button></div></div>
+          <button class="btn sm" id="set-clear" type="button">清空</button>
         </div>
-          </div>
-        </details>
       </div>
 
       <div class="field">
-        <label>关于</label>
-        <details class="setting-details">
-          <summary>版本与数据来源</summary>
-          <div class="details-body">
-        <div class="desc" style="margin:0">
-          回溯 ${esc(settings.version || '0.0.2')} · 资源提取器已内置。<br>
-          字幕与视频来自本地 uttu-extractor 输出；中文释义与音标来自 ECDICT（MIT）；
-          CEFR 级别来自 Words CEFR Dataset / cefrpy（MIT）；英英释义来自 Wiktionary / Free Dictionary；
-          词源、同根词、真题来自有道词典公开接口。<br>
-          所有学习记录保存在上方可选择的学习记录目录（<span class="mono">state.json</span> + <span class="mono">vocab.db</span>），进度、词条、设置变化后自动写回；视频删除后对应记录会自动清理。
+        <div class="field-head"><h2>关于</h2></div>
+        <div class="about-block">
+          <div class="about-line"><b>回溯 ${esc(settings.version || '0.0.2')}</b> · 资源提取器已内置</div>
+          <div class="about-line">字幕与视频来自本地 uttu-extractor 输出；中文释义与音标来自 ECDICT（MIT）；CEFR 级别来自 Words CEFR Dataset / cefrpy（MIT）；英英释义来自 Wiktionary / Free Dictionary；词源、同根词、真题来自有道词典公开接口。</div>
+          <div class="about-line">所有学习记录保存在设置中选择的目录（<span class="mono">state.json</span> + <span class="mono">vocab.db</span>），进度、词条和设置变化后自动写回。</div>
         </div>
-          </div>
-        </details>
       </div>
     </div>
     <div class="modal-foot"><button class="btn primary" id="set-done">完成</button></div>
-  </div>`;
+  </div>
+  <div id="set-help-pop" class="help-pop" role="tooltip" hidden></div>`;
+
+  const helpPop = $('#set-help-pop');
+  const hideHelp = () => { if (helpPop) helpPop.hidden = true; };
+  const showHelp = (button) => {
+    if (!helpPop) return;
+    helpPop.textContent = button.dataset.help || '';
+    helpPop.hidden = false;
+    const anchor = button.getBoundingClientRect();
+    const pop = helpPop.getBoundingClientRect();
+    let left = anchor.left + anchor.width / 2 - pop.width / 2;
+    left = Math.max(12, Math.min(window.innerWidth - pop.width - 12, left));
+    let top = anchor.bottom + 8;
+    if (top + pop.height > window.innerHeight - 12) top = anchor.top - pop.height - 8;
+    helpPop.style.left = `${Math.round(left)}px`;
+    helpPop.style.top = `${Math.round(top)}px`;
+  };
+  $$('.help-dot').forEach((button) => {
+    button.addEventListener('mouseenter', () => showHelp(button));
+    button.addEventListener('mouseleave', hideHelp);
+    button.addEventListener('focus', () => showHelp(button));
+    button.addEventListener('blur', hideHelp);
+  });
+  root.querySelector('.modal-body')?.addEventListener('scroll', hideHelp, { passive: true });
+  window.addEventListener('resize', hideHelp);
 
   const close = () => { root.classList.remove('on'); root.innerHTML = ''; };
   $('#set-close').addEventListener('click', close);
