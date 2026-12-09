@@ -233,11 +233,40 @@ def run_server() -> None:
         log("SERVER ERROR\n" + traceback.format_exc())
 
 
+def _sanitize_tool_path(ffmpeg: Path) -> None:
+    """Give child tools a minimal, self-contained PATH.
+
+    Installer-launched processes inherit the installer's environment.  A
+    broken junction in the user PATH (for example a temporarily unavailable
+    tool package) otherwise makes subprocess/CreateProcess fail with
+    WinError 448 before bundled ffmpeg/yt-dlp can run.
+    """
+    if not getattr(sys, "frozen", False):
+        return
+    system_root = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+    candidates = []
+    if ffmpeg.is_dir():
+        candidates.append(str(ffmpeg))
+    candidates.append(str(Path(sys.executable).resolve().parent))
+    candidates.append(str(system_root / "System32"))
+    candidates.append(str(system_root))
+    candidates.append(str(system_root / "System32" / "Wbem"))
+    seen = set()
+    clean = []
+    for item in candidates:
+        key = item.lower()
+        if key not in seen:
+            seen.add(key)
+            clean.append(item)
+    os.environ["PATH"] = os.pathsep.join(clean)
+
+
 def main() -> int:
     base = base_dir()
     ffmpeg = base / "ffmpeg"
-    if ffmpeg.is_dir():
-        os.environ["PATH"] = str(ffmpeg) + os.pathsep + os.environ.get("PATH", "")
+    _sanitize_tool_path(ffmpeg)
+    if getattr(sys, "frozen", False):
+        log("PATH sanitized for bundled tools")
     os.environ.setdefault("VOCAB_FROZEN", "1")
 
     try:
