@@ -10,10 +10,10 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={localappdata}\Programs\Huisu
+DefaultDirName={code:GetDefaultDir}
 DefaultGroupName=回溯
 DisableProgramGroupPage=yes
-UsePreviousAppDir=yes
+UsePreviousAppDir=no
 AppendDefaultDirName=yes
 UsePreviousGroup=no
 DisableDirPage=no
@@ -68,6 +68,35 @@ begin
   Result := '';
   if RegQueryStringValue(RootKey, LegacyUninstallKey, 'InstallLocation', Value) then
     Result := Value;
+end;
+
+function GetDefaultDir(Param: String): String;
+var
+  Old: String;
+  OldDefault: String;
+  NewDefault: String;
+begin
+  NewDefault := ExpandConstant('{localappdata}\Programs\Huisu');
+  OldDefault := ExpandConstant('{localappdata}\Programs\回溯');
+  Old := ReadInstallLocation(HKCU);
+  if Old = '' then
+    Old := ReadInstallLocation(HKLM);
+  if (Old <> '') and DirExists(Old) then
+  begin
+    Old := RemoveBackslashUnlessRoot(Old);
+    if CompareText(Old, OldDefault) = 0 then
+    begin
+      Log('Mapped legacy default install location to: ' + NewDefault);
+      Result := NewDefault;
+    end
+    else
+    begin
+      Log('Using previous custom install location: ' + Old);
+      Result := Old;
+    end;
+    Exit;
+  end;
+  Result := NewDefault;
 end;
 
 function InitializeSetup(): Boolean;
@@ -133,4 +162,14 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
     CleanupLegacyInstall();
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  // Close a running app before the uninstaller tries to delete its files.
+  if CurUninstallStep = usUninstall then
+  begin
+    StopLegacyProcesses();
+    Sleep(300);
+  end;
 end;
