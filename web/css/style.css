@@ -719,10 +719,22 @@ textarea.note:focus { border-color: var(--gold-dim); }
 .modal-head button:hover { color: var(--ink); }
 .modal-body { padding: 16px 18px; overflow-y: auto; }
 .modal-foot { padding: 11px 18px; border-top: 1px solid var(--line-2); display: flex; justify-content: flex-end; gap: 8px; }
-.field { margin-bottom: 20px; }
+.field { margin-bottom: 24px; }
 .field:last-child { margin-bottom: 0; }
-.field > label { display: block; font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-dim); margin-bottom: 7px; }
-.field .desc { font-size: 12px; color: var(--mut); line-height: 1.75; margin-bottom: 8px; }
+.field > label:not(.setting-check) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-transform: none;
+  color: var(--gold);
+  margin-bottom: 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line-2);
+}
+.field .desc { font-size: 12px; color: var(--mut); line-height: 1.7; margin-bottom: 8px; }
 .input { width: 100%; background: #0b1411; border: 1px solid var(--line); padding: 7px 9px; font-size: 13px; outline: none; }
 .input:focus { border-color: var(--gold-dim); }
 .prov-list { display: flex; flex-direction: column; }
@@ -767,6 +779,25 @@ textarea.note:focus { border-color: var(--gold-dim); }
 .setting-row .grow { flex: 1; }
 .setting-check { display: inline-flex; align-items: center; gap: 7px; margin-top: 9px; font-size: 12px; color: var(--dim); cursor: pointer; }
 .setting-check input { width: 14px; height: 14px; accent-color: var(--gold); }
+
+.setting-details { margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--line-3); }
+.setting-details > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 11.5px;
+  letter-spacing: .03em;
+  color: var(--gold-dim);
+  user-select: none;
+}
+.setting-details > summary::-webkit-details-marker { display: none; }
+.setting-details > summary::before { content: "＋"; font-family: var(--mono); font-size: 11px; }
+.setting-details[open] > summary::before { content: "−"; }
+.setting-details[open] > summary { margin-bottom: 9px; }
+.details-body .desc { margin-bottom: 6px; }
+.details-body .setting-row { padding-top: 8px; padding-bottom: 8px; }
 
 .setting-row .name { font-size: 13px; color: var(--ink-2); }
 .setting-row .desc { font-size: 11.5px; color: var(--mut); margin-top: 2px; line-height: 1.6; }
