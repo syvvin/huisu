@@ -63,7 +63,7 @@ CSV 来自 <https://github.com/Maximax67/Words-CEFR-Dataset>（MIT）。
 产物：
 
 ```text
-release\回溯-0.0.2-win64-setup.exe
+release\huisu-0.0.2-win64-setup.exe
 ```
 
 安装包会把 Python、WebView2、ffmpeg、ffprobe、yt-dlp、ECDICT、CEFR 和资源提取器一起打包；安装目录可选任意盘。
@@ -71,9 +71,9 @@ release\回溯-0.0.2-win64-setup.exe
 ## 路径约定
 
 - 源码数据：`data/state.json`、`data/vocab.db`、`data/dict/`、`data/thumbs/`
-- 安装版数据：`%LOCALAPPDATA%\回溯\data\`
-- 安装版片库默认：`%USERPROFILE%\Videos\回溯`
-- 资源提取器缓存：`%LOCALAPPDATA%\回溯\data\extractor\cache\media`
+- 安装版数据：`%LOCALAPPDATA%\Huisu\data\`
+- 安装版片库默认：`%USERPROFILE%\Videos\Huisu`
+- 资源提取器缓存：`%LOCALAPPDATA%\Huisu\data\extractor\cache\media`
 
 `state.json` 是唯一需要备份的学习记录；`vocab.db` 是可重建索引。
 
