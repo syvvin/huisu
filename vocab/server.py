@@ -6,7 +6,6 @@ import mimetypes
 import os
 import re
 import shutil
-import sqlite3
 import subprocess
 import sys
 import threading
@@ -345,64 +344,6 @@ def _inside(child: Path, parent: Path) -> bool:
         return False
 
 
-def _write_app_config(data_dir: Path) -> None:
-    payload: dict[str, Any] = {}
-    try:
-        loaded = json.loads(config.CONFIG_PATH.read_text(encoding="utf-8"))
-        if isinstance(loaded, dict):
-            payload = loaded
-    except (OSError, ValueError):
-        payload = {}
-    payload["data_dir"] = str(data_dir)
-    config.CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    tmp = config.CONFIG_PATH.with_name(config.CONFIG_PATH.name + ".tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(config.CONFIG_PATH)
-
-
-def _copy_learning_records(target: Path) -> None:
-    state.save()
-    if config.STATE_PATH.exists():
-        shutil.copy2(config.STATE_PATH, target / "state.json")
-    if config.DB_PATH.exists():
-        source = sqlite3.connect(str(config.DB_PATH), timeout=30)
-        destination = sqlite3.connect(str(target / "vocab.db"), timeout=30)
-        try:
-            source.backup(destination)
-        finally:
-            source.close()
-            destination.close()
-    if config.THUMB_DIR.exists():
-        shutil.copytree(config.THUMB_DIR, target / "thumbs", dirs_exist_ok=True)
-    # In source mode the ECDICT database lives under the data directory too.
-    if not config.FROZEN:
-        dictionary = config.DATA_DIR / "dict"
-        if dictionary.exists():
-            shutil.copytree(dictionary, target / "dict", dirs_exist_ok=True)
-
-
-def api_data_root(_q: dict, body: Any) -> dict:
-    body = body or {}
-    target = _resolve_directory(body.get("path"), "学习记录目录")
-    migrate = bool(body.get("migrate"))
-    current = config.DATA_DIR.resolve()
-    if target == current:
-        return {"ok": True, "data_dir": str(target), "restart_required": False,
-                "migrated": False}
-    if _inside(target, current) or _inside(current, target):
-        raise ApiError("新目录不能位于当前数据目录内部，也不能包含当前数据目录。")
-    if os.environ.get("VOCAB_DATA_DIR"):
-        raise ApiError("当前数据目录由 VOCAB_DATA_DIR 环境变量指定，无法在设置中修改。")
-    try:
-        if migrate:
-            _copy_learning_records(target)
-        _write_app_config(target)
-    except (OSError, sqlite3.Error) as exc:
-        raise ApiError(f"迁移学习记录失败：{exc}") from exc
-    return {"ok": True, "data_dir": str(target), "restart_required": True,
-            "migrated": migrate, "config_path": str(config.CONFIG_PATH)}
-
-
 def _copy_library_contents(source: Path, target: Path) -> None:
     for item in source.iterdir():
         if item.name == ".staging":
@@ -612,8 +553,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(api_add_word(q, body))
             if path == "/api/sync":
                 return self._json(api_sync(q, body))
-            if path == "/api/data/root":
-                return self._json(api_data_root(q, body))
             if path == "/api/library/root":
                 return self._json(api_library_root(q, body))
             if path == "/api/progress":
@@ -746,13 +685,17 @@ def serve(host: str = "127.0.0.1", port: int = 8766, open_browser: bool = False,
           sync_first: bool = True) -> None:
     global _httpd
     db.init_db()
+    state.load()
     if sync_first:
+        try:
+            library.migrate_legacy_root()
+        except Exception:  # pragma: no cover - startup should still work
+            traceback.print_exc()
         try:
             result = library.sync()
             print(f"[library] {result['parts']} parts · {result['cues']} cues · {result['root']}")
         except Exception:  # pragma: no cover - startup should still work
             traceback.print_exc()
-    state.load()
     httpd = Server((host, port), Handler)
     with _httpd_lock:
         _httpd = httpd
