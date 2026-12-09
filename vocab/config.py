@@ -43,6 +43,34 @@ def _merge_tree(source: Path, target: Path) -> None:
         pass
 
 
+def _state_word_count(folder: Path) -> int:
+    try:
+        payload = json.loads((folder / "state.json").read_text(encoding="utf-8"))
+        words = payload.get("words")
+        return len(words) if isinstance(words, list) else 0
+    except (OSError, ValueError, TypeError):
+        return 0
+
+
+def _prefer_source_records(source: Path, target: Path) -> None:
+    """If the new data folder was created empty by an early launch, replace
+    its blank state/index with the authoritative legacy records."""
+    if not target.exists() or not source.exists():
+        return
+    if _state_word_count(source) <= _state_word_count(target):
+        return
+    for name in ("state.json", "vocab.db"):
+        destination = target / name
+        if destination.exists():
+            backup = destination.with_name(destination.name + ".pre-migration")
+            try:
+                if backup.exists():
+                    backup.unlink()
+                destination.replace(backup)
+            except OSError:
+                pass
+
+
 def _move_data(source: Path, target: Path) -> None:
     if source == target or not source.exists():
         return
@@ -74,7 +102,10 @@ def _migrate_frozen_appdata() -> None:
     # path alone; only the default Chinese AppData location is migrated.
     if not override:
         try:
-            _move_data(legacy_root / "data", APPDATA_ROOT / "data")
+            source_data = legacy_root / "data"
+            target_data = APPDATA_ROOT / "data"
+            _prefer_source_records(source_data, target_data)
+            _move_data(source_data, target_data)
         except OSError:
             pass
     if legacy_config.exists():
