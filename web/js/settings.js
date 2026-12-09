@@ -82,7 +82,7 @@ export async function openSettings() {
   const cefrInfo = settings.cefr || {};
   const written = stateInfo?.updated_at ? stateInfo.updated_at.replace('T', ' ').slice(0, 19) : '';
   const stateSize = stateInfo ? (stateInfo.size < 1024 ? `${stateInfo.size} B` : `${(stateInfo.size / 1024).toFixed(1)} KB`) : '';
-  let dataTarget = stateInfo?.data_dir || (stateInfo?.path ? stateInfo.path.replace(/[\\/][^\\/]+$/, '') : '');
+  const dataDir = stateInfo?.data_dir || (stateInfo?.path ? stateInfo.path.replace(/[\\/][^\\/]+$/, '') : '');
   let libraryTarget = settings.library_root || S.lib?.root || '';
 
   root.innerHTML = `<div class="modal">
@@ -92,17 +92,11 @@ export async function openSettings() {
       <div class="field">
         <div class="field-head">
           <h2>学习记录</h2>
-          <button class="help-dot" type="button" data-help="数据目录保存 state.json、vocab.db 和缩略图。修改后需要重启应用；可选择迁移现有记录。提取器视频缓存不随学习记录迁移。" aria-label="学习记录目录说明">?</button>
           <span class="field-meta" id="set-state-count">${stateInfo ? `${stateInfo.words} 词 · ${stateSize}` : ''}</span>
         </div>
         <div class="setting-row">
-          <div class="grow"><div class="name">学习记录目录</div>
-            <div class="dir-path" id="set-data-dir" title="${esc(dataTarget)}">${esc(dataTarget)}</div></div>
-          <button class="btn sm" id="set-data-pick" type="button">选择目录…</button>
-        </div>
-        <div class="setting-actions">
-          <label class="setting-check"><input type="checkbox" id="set-data-migrate"> 迁移现有学习记录</label>
-          <button class="btn" id="set-data-save" type="button">保存目录</button>
+          <div class="grow"><div class="name">数据目录</div>
+            <div class="dir-path" id="set-data-dir" title="${esc(dataDir)}">${esc(dataDir)}</div></div>
         </div>
       </div>
 
@@ -191,7 +185,7 @@ export async function openSettings() {
         <div class="about-block">
           <div class="about-line"><b>回溯 ${esc(settings.version || '0.0.2')}</b> · 资源提取器已内置</div>
           <div class="about-line">字幕与视频来自本地 uttu-extractor 输出；中文释义与音标来自 ECDICT（MIT）；CEFR 级别来自 Words CEFR Dataset / cefrpy（MIT）；英英释义来自 Wiktionary / Free Dictionary；词源、同根词、真题来自有道词典公开接口。</div>
-          <div class="about-line">所有学习记录保存在设置中选择的目录（<span class="mono">state.json</span> + <span class="mono">vocab.db</span>），进度、词条和设置变化后自动写回。</div>
+          <div class="about-line">所有学习记录固定保存在本机数据目录（<span class="mono">state.json</span> + <span class="mono">vocab.db</span>），进度、词条和设置变化后自动写回。</div>
         </div>
       </div>
     </div>
@@ -241,19 +235,6 @@ export async function openSettings() {
     } catch (err) {
       toast(`打开目录选择失败：${err.message || err}`, 'err');
       return '';
-    }
-  }
-
-  async function restartApp() {
-    if (!window.pywebview?.api?.restart_app) {
-      toast('请手动关闭并重新打开应用，使目录设置生效', 'err');
-      return;
-    }
-    try {
-      const ok = await window.pywebview.api.restart_app();
-      if (!ok) toast('自动重启失败，请手动重启应用', 'err');
-    } catch (err) {
-      toast(`自动重启失败：${err.message || err}`, 'err');
     }
   }
 
@@ -369,53 +350,6 @@ export async function openSettings() {
       toast(err.message, 'err');
     }
   });
-  $('#set-data-pick').addEventListener('click', async () => {
-    const chosen = await chooseDirectory(dataTarget);
-    if (!chosen) return;
-    dataTarget = chosen;
-    $('#set-data-dir').textContent = chosen;
-    $('#set-data-dir').title = chosen;
-  });
-
-  $('#set-data-save').addEventListener('click', async () => {
-    if (!dataTarget) { toast('请选择学习记录目录', 'err'); return; }
-    if (dataTarget === stateInfo?.data_dir) { toast('学习记录目录没有变化'); return; }
-    const migrate = Boolean($('#set-data-migrate').checked);
-    if (!migrate) {
-      const ok = await confirmDialog({
-        title: '切换到新的学习记录目录',
-        message: '新目录不会包含现有学习记录，应用重启后会使用空白记录。原目录不会被删除。',
-        okText: '仍然切换',
-      });
-      if (!ok) return;
-    }
-    const button = $('#set-data-save');
-    button.disabled = true;
-    button.textContent = migrate ? '迁移中…' : '保存中…';
-    try {
-      const res = await API.changeDataDir(dataTarget, migrate);
-      if (!res.restart_required) {
-        toast('学习记录目录没有变化');
-        return;
-      }
-      const restart = await confirmDialog({
-        title: '学习记录目录已保存',
-        message: '需要重启回溯才能使用新的学习记录目录。现在重启吗？',
-        okText: '立即重启',
-      });
-      if (restart) {
-        await restartApp();
-      } else {
-        toast('目录已保存，下次启动应用时生效');
-      }
-    } catch (err) {
-      toast(err.message, 'err');
-    } finally {
-      button.disabled = false;
-      button.textContent = '保存目录';
-    }
-  });
-
   $('#set-root-pick').addEventListener('click', async () => {
     const chosen = await chooseDirectory(libraryTarget);
     if (!chosen) return;
