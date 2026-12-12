@@ -58,6 +58,8 @@ Filename: "{app}\{#MyAppExeName}"; Description: "启动回溯"; Flags: nowait po
 
 
 [Code]
+function GetCurrentProcessId: DWORD; external 'GetCurrentProcessId@kernel32.dll stdcall';
+
 const
   LegacyUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{374DCA54-AA22-4FC3-AE8A-F8E2B6B28648}_is1';
 
@@ -115,12 +117,18 @@ end;
 procedure StopLegacyProcesses();
 var
   ResultCode: Integer;
+  CurrentPid: String;
 begin
-  Exec(ExpandConstant('{cmd}'), '/c taskkill /F /IM "回溯.exe" /T >nul 2>&1', '',
+  CurrentPid := IntToStr(GetCurrentProcessId());
+  // Never kill the setup/uninstaller itself or its process tree: if Setup was
+  // launched from the app, /T would terminate this installer as a descendant.
+  Exec(ExpandConstant('{cmd}'),
+       '/c taskkill /F /FI "IMAGENAME eq 回溯.exe" /FI "PID ne ' + CurrentPid + '" >nul 2>&1', '',
        SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Exec(ExpandConstant('{cmd}'), '/c taskkill /F /IM "Huisu.exe" /T >nul 2>&1', '',
+  Exec(ExpandConstant('{cmd}'),
+       '/c taskkill /F /FI "IMAGENAME eq Huisu.exe" /FI "PID ne ' + CurrentPid + '" >nul 2>&1', '',
        SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(500);
+  Sleep(800);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
